@@ -1,0 +1,14 @@
+# Ignore everything by default
+*
+
+# Allow chess project files
+!package.json
+!package-lock.json
+!server.js
+!public/
+!public/**
+!README.md
+!.gitignore
+
+# Ignore node_modules inside public if any
+public/node_modules/

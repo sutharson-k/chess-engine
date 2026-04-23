@@ -1,0 +1,12 @@
+{
+  "name": "chess-offline",
+  "version": "1.0.0",
+  "description": "Offline chess game with computer opponent (~1000 ELO)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
