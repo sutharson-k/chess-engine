@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Offline Chess</title>
+  <title>Chess Engine</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="container">
-    <h1>♔ Offline Chess ♚</h1>
+    <h1>♔ Chess Engine ♚</h1>
     
     <div id="start-screen" class="screen active">
       <div class="menu">
@@ -26,7 +26,7 @@
           <select id="difficulty">
             <option value="2">Easy (~800 ELO)</option>
             <option value="3" selected>Medium (~1000 ELO)</option>
-            <option value="4">Hard (~1200 ELO)</option>
+            <option value="4">Hard (~1400 ELO)</option>
           </select>
         </div>
       </div>
@@ -36,8 +36,8 @@
       <div class="game-layout">
         <div class="player-bar top-bar">
           <div class="player-info">
-            <div class="player-avatar">⚫</div>
-            <span class="player-name">Computer</span>
+            <div class="player-avatar" id="top-avatar">⚫</div>
+            <span class="player-name" id="top-name">Computer</span>
           </div>
           <div id="captured-white" class="captured"></div>
         </div>
@@ -54,12 +54,16 @@
               <span>e</span><span>f</span><span>g</span><span>h</span>
             </div>
           </div>
+          <div class="move-history-panel">
+            <div class="history-header">Moves</div>
+            <div id="move-list" class="move-list"></div>
+          </div>
         </div>
         
         <div class="player-bar bottom-bar">
           <div class="player-info">
-            <div class="player-avatar">⚪</div>
-            <span class="player-name">You</span>
+            <div class="player-avatar" id="bottom-avatar">⚪</div>
+            <span class="player-name" id="bottom-name">You</span>
           </div>
           <div id="captured-black" class="captured"></div>
         </div>
@@ -67,6 +71,8 @@
         <div class="controls-bar">
           <div id="status">White to move</div>
           <div class="control-buttons">
+            <button id="draw-btn" class="btn-secondary">Draw</button>
+            <button id="undo-btn" class="btn-secondary">Undo</button>
             <button id="resign-btn" class="btn-secondary">Resign</button>
             <button id="new-game-btn" class="btn-secondary">New Game</button>
           </div>
@@ -79,6 +85,23 @@
         <h2 id="result-title">Game Over</h2>
         <p id="result-message"></p>
         <button id="play-again-btn" class="btn-primary">Play Again</button>
+      </div>
+    </div>
+
+    <div id="promotion-modal" class="modal">
+      <div class="modal-content promotion-content">
+        <p>Promote pawn to:</p>
+        <div class="promotion-choices" id="promotion-choices"></div>
+      </div>
+    </div>
+
+    <div id="draw-modal" class="modal">
+      <div class="modal-content draw-content">
+        <p id="draw-message">Computer offers a draw. Accept?</p>
+        <div class="draw-buttons">
+          <button id="draw-accept" class="btn-primary">Accept</button>
+          <button id="draw-decline" class="btn-secondary">Decline</button>
+        </div>
       </div>
     </div>
   </div>

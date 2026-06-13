@@ -12,6 +12,8 @@ class Chess {
     this.fullMoves = 1;
     this.history = [];
     this.captured = { w: [], b: [] };
+    this.positionHistory = [];
+    this.recordPosition();
   }
 
   createBoard() {
@@ -40,6 +42,7 @@ class Chess {
     c.halfMoves = this.halfMoves;
     c.fullMoves = this.fullMoves;
     c.captured = { w: [...this.captured.w], b: [...this.captured.b] };
+    c.positionHistory = [...this.positionHistory];
     return c;
   }
 
@@ -77,7 +80,6 @@ class Chess {
     const piece = this.board[fromR][fromC].piece;
     const dr = toR - fromR;
     const dc = toC - fromC;
-    const target = this.board[toR][toC];
 
     switch (piece) {
       case 'p': {
@@ -150,8 +152,8 @@ class Chess {
       const promoRow = color === 'w' ? 0 : 7;
 
       if (this.inBounds(r + dir, c) && !this.board[r + dir][c]) {
-        const promo = r + dir === promoRow ? 'q' : null;
-        add(r + dir, c, promo ? { promotion: promo } : null);
+        const promo = r + dir === promoRow;
+        add(r + dir, c, promo ? { promotion: 'q' } : null);
         if (r === startRow && !this.board[r + 2 * dir][c]) {
           add(r + 2 * dir, c, { doublePush: true });
         }
@@ -161,8 +163,8 @@ class Chess {
         if (!this.inBounds(r + dir, tc)) continue;
         const target = this.board[r + dir][tc];
         if (target && target.color !== color) {
-          const promo = r + dir === promoRow ? 'q' : null;
-          add(r + dir, tc, promo ? { promotion: promo } : null);
+          const promo = r + dir === promoRow;
+          add(r + dir, tc, promo ? { promotion: 'q' } : null);
         }
         if (this.enPassant && this.enPassant[0] === r + dir && this.enPassant[1] === tc) {
           moves.push({ from: [r, c], to: [r + dir, tc], piece, color, capture: 'p', special: { enPassant: true } });
@@ -196,7 +198,6 @@ class Chess {
       for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) {
         add(r + dr, c + dc);
       }
-      // Castling
       if (!this.isInCheck(color)) {
         const row = color === 'w' ? 7 : 0;
         if (this.castling[color].k && this.board[row][5] === null && this.board[row][6] === null &&
@@ -275,7 +276,12 @@ class Chess {
     if (!found) return false;
     this.history.push(this.serialize());
     this.makeMoveRaw(found);
+    this.recordPosition();
     return true;
+  }
+
+  recordPosition() {
+    this.positionHistory.push(this.toFEN());
   }
 
   getAllLegalMoves(color) {
@@ -310,7 +316,77 @@ class Chess {
     }
     if (pieces.length === 2) return true;
     if (pieces.length === 3 && (pieces.includes('b') || pieces.includes('n'))) return true;
+    if (this.isThreefoldRepetition()) return true;
     return false;
+  }
+
+  isThreefoldRepetition() {
+    const currentFEN = this.toFEN();
+    let count = 0;
+    for (const pos of this.positionHistory) {
+      if (pos === currentFEN) {
+        count++;
+        if (count >= 3) return true;
+      }
+    }
+    return false;
+  }
+
+  toAlgebraic(move) {
+    if (move.special && move.special.castling) {
+      return move.special.castling === 'k' ? 'O-O' : 'O-O-O';
+    }
+
+    const files = 'abcdefgh';
+    const ranks = '87654321';
+    const pieceNames = { k: 'K', q: 'Q', r: 'R', b: 'B', n: 'N', p: '' };
+    const [fr, fc] = move.from;
+    const [tr, tc] = move.to;
+    let notation = '';
+
+    if (move.piece !== 'p') {
+      notation += pieceNames[move.piece];
+      const allMoves = this.getAllLegalMoves(move.color);
+      const disambig = allMoves.filter(m =>
+        m.piece === move.piece &&
+        m.to[0] === tr && m.to[1] === tc &&
+        (m.from[0] !== fr || m.from[1] !== fc)
+      );
+      if (disambig.length > 0) {
+        const sameFile = disambig.some(m => m.from[1] === fc);
+        const sameRank = disambig.some(m => m.from[0] === fr);
+        if (!sameFile) {
+          notation += files[fc];
+        } else if (!sameRank) {
+          notation += ranks[fr];
+        } else {
+          notation += files[fc] + ranks[fr];
+        }
+      }
+    } else if (move.capture) {
+      notation += files[fc];
+    }
+
+    if (move.capture) {
+      notation += 'x';
+    }
+
+    notation += files[tc] + ranks[tr];
+
+    if (move.special && move.special.promotion) {
+      notation += '=' + pieceNames[move.special.promotion];
+    }
+
+    const test = this.clone();
+    test.makeMoveRaw(move);
+    const opp = move.color === 'w' ? 'b' : 'w';
+    if (test.isCheckmate(opp)) {
+      notation += '#';
+    } else if (test.isInCheck(opp)) {
+      notation += '+';
+    }
+
+    return notation;
   }
 
   serialize() {
@@ -321,7 +397,8 @@ class Chess {
       enPassant: this.enPassant,
       halfMoves: this.halfMoves,
       fullMoves: this.fullMoves,
-      captured: this.captured
+      captured: this.captured,
+      positionHistory: this.positionHistory
     });
   }
 
@@ -334,6 +411,7 @@ class Chess {
     this.halfMoves = d.halfMoves;
     this.fullMoves = d.fullMoves;
     this.captured = d.captured;
+    this.positionHistory = d.positionHistory || [];
   }
 
   undo() {
@@ -359,6 +437,20 @@ class Chess {
       if (r < 7) fen += '/';
     }
     return fen;
+  }
+
+  materialScore() {
+    const values = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    let score = 0;
+    for (let r = 0; r < 8; r++) {
+      for (let c = 0; c < 8; c++) {
+        const sq = this.board[r][c];
+        if (!sq) continue;
+        const v = values[sq.piece] || 0;
+        score += sq.color === 'w' ? v : -v;
+      }
+    }
+    return score;
   }
 }
 
